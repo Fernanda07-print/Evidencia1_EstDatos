@@ -1,0 +1,360 @@
+from datetime import datetime 
+from tabulate import tabulate
+
+clientes = {}
+salas = {}
+reservaciones = {}
+
+
+def generar_clave(clave: str, contador: int) -> str:
+    """Genera claves solo con números"""
+    return str(contador)
+
+
+def registrar_cliente(nombre: str, apellidos: str, contador_clientes: int):
+    """Agrega un cliente nuevo"""
+    contador_clientes += 1
+    clave = generar_clave("", contador_clientes)
+    clientes[clave] = {"nombre": nombre, "apellidos": apellidos}
+    print(f"Cliente agregado exitosamente: {clave} {apellidos}, {nombre}")
+    return clave, contador_clientes
+
+
+def registrar_sala(nombre: str, cupo: int, contador_salas: int):
+    """Agrega una sala nueva"""
+    contador_salas += 1
+    clave = generar_clave("", contador_salas)
+    salas[clave] = {"nombre": nombre, "cupo": cupo}
+    print(f"Sala registrada exitosamente: {clave} {nombre} (cupo {cupo})")
+    return clave, contador_salas
+
+
+def validar_fecha(fecha_str: str) -> bool:
+    """Valida que la fecha sea al menos 2 días después de la actual"""
+    try:
+        fecha = datetime.strptime(fecha_str, "%d/%m/%Y")
+        diferencia = (fecha.date() - datetime.today().date()).days
+        return diferencia >= 2
+    except ValueError:
+        return False
+
+
+def hacer_reservacion(clave_cliente: str, clave_sala: str, fecha_str: str, turno: str, evento: str, contador_reservaciones: int):
+    """Genera una reservación"""
+    contador_reservaciones += 1
+    folio = generar_clave("", contador_reservaciones)
+    reservaciones[folio] = {"cliente": clave_cliente, "sala": clave_sala, "fecha": fecha_str, "turno": turno, "evento": evento,}
+
+    cliente = clientes[clave_cliente]
+    sala = salas[clave_sala]
+    
+
+    print("===================================================")
+    print("       RESERVACIÓN CONFIRMADA")
+    print("="*60)
+    print(f"Folio: {folio}")
+    print(f"Cliente: {cliente['apellidos']}, {cliente['nombre']}")
+    print(f"Sala: {sala['nombre']}")
+    print(f"Fecha: {fecha_str}")
+    print(f"Turno: {turno}")
+    print(f"Evento: {evento}")
+    print("====================================================")
+    
+    return folio, contador_reservaciones
+
+
+def sala_disponible(clave_sala, fecha, turno):
+    """Verifica si sala está libre en fecha/turno usando list comprehension"""
+    conflictos = [r for r in reservaciones.values() 
+                 if r["sala"] == clave_sala and r["fecha"] == fecha and r["turno"] == turno]
+    return len(conflictos) == 0
+
+
+def consultar_reservaciones_fecha():
+    """Muestra las reservaciones registradas para una fecha específica en formato de tabla"""
+    if not reservaciones:
+        print("\nNO HAY RESERVACIONES REGISTRADAS.")
+        return
+
+    fecha_str = input("Ingrese la fecha a consultar (dd/mm/yyyy): ").strip()
+
+    try:
+        fecha_obj = datetime.strptime(fecha_str, "%d/%m/%Y").date()
+    except ValueError:
+        print("Error: Formato de fecha inválido.")
+        return
+
+    reservas_en_fecha = [
+        [
+            clave_reserva,
+            clientes[reserva["cliente"]]["nombre"],
+            reserva["evento"],
+            reserva["turno"].upper()
+        ]
+        for clave_reserva, reserva in reservaciones.items()
+        if datetime.strptime(reserva["fecha"], "%d/%m/%Y").date() == fecha_obj
+    ]
+
+    if not reservas_en_fecha:
+        print(f"\nNo hay reservaciones para el día {fecha_str}.")
+        return
+    
+    headers = ["SALA", "CLIENTE", "EVENTO", "TURNO"]
+    print(f"\n== REPORTE DE RESERVACIONES PARA EL DÍA {fecha_str} ==")
+    print(tabulate(reservas_en_fecha, headers=headers, tablefmt="fancy_grid"))
+    print("========== FIN DEL REPORTE ==========/n")
+
+def mostrar_clientes_ordenados():
+    """Muestra clientes ordenados alfabéticamente"""
+    if not clientes:
+        print("No hay clientes registrados")
+        return
+    
+
+    datos_tabla = [
+        [clave, f"{datos['apellidos']}, {datos['nombre']}"]
+        for clave, datos in sorted(clientes.items(), key=lambda x: x[1]['apellidos'])
+    ]
+    
+    headers = ["Clave", "Apellidos, Nombres"]
+    print("\nClientes registrados:")
+    print(tabulate(datos_tabla, headers=headers, tablefmt="fancy_grid"))
+
+
+def mostrar_salas_disponibles(fecha, turno):
+    """Muestra salas disponibles para fecha/turno"""
+
+    salas_libres = [
+        [clave_sala, datos_sala['nombre'], datos_sala['cupo'], "Disponible"]
+        for clave_sala, datos_sala in salas.items()
+        if sala_disponible(clave_sala, fecha, turno)
+    ]
+    
+    if salas_libres:
+        headers = ["Clave", "Nombre", "Cupo", "Estado"]
+        print(f"\nSalas disponibles para {fecha} - {turno}:")
+        print(tabulate(salas_libres, headers=headers, tablefmt="fancy_grid"))
+        return True
+    else:
+        print("No hay salas disponibles para esa fecha/turno")
+        return False
+
+
+def validar_evento(evento):
+    """Valida que el evento no esté vacío ni sea solo espacios"""
+    return evento.strip() != ""
+
+
+def validar_clave_cliente(clave):
+    """Valida que la clave del cliente exista"""
+    return clave in clientes
+
+
+def validar_texto(texto):
+    """Valida que el texto solo contenga letras y espacios"""
+    return texto.replace(" ", "").isalpha()
+
+
+def editar_evento():
+    """Edita el nombre de un evento existente buscando por rango de fechas"""
+    if not reservaciones:
+        print("No hay reservaciones registradas.")
+        return
+    
+    while True:
+        fecha_inicio = input("Ingrese fecha de inicio (dd/mm/yyyy): ").strip()
+        try:
+            fecha_inicio_obj = datetime.strptime(fecha_inicio, "%d/%m/%Y").date()
+            break
+        except ValueError:
+            print("Error: Formato de fecha inválido. Use dd/mm/yyyy")
+    
+    while True:
+        fecha_fin = input("Ingrese fecha de fin (dd/mm/yyyy): ").strip()
+        try:
+            fecha_fin_obj = datetime.strptime(fecha_fin, "%d/%m/%Y").date()
+            if fecha_fin_obj >= fecha_inicio_obj:
+                break
+            else:
+                print("Error: La fecha de fin debe ser igual o posterior a la fecha de inicio.")
+        except ValueError:
+            print("Error: Formato de fecha inválido. Use dd/mm/yyyy")
+    
+    reservaciones_rango = [
+        [folio, reserva['evento'], reserva['fecha']]
+        for folio, reserva in reservaciones.items()
+        if fecha_inicio_obj <= datetime.strptime(reserva['fecha'], "%d/%m/%Y").date() <= fecha_fin_obj
+    ]
+    
+    if not reservaciones_rango:
+        print(f"No hay eventos en el rango de fechas del {fecha_inicio} al {fecha_fin}.")
+        return
+    
+    headers = ["Folio", "Evento", "Fecha"]
+    print(f"\nEventos encontrados del {fecha_inicio} al {fecha_fin}:")
+    print(tabulate(reservaciones_rango, headers=headers, tablefmt="fancy_grid"))
+    
+    folio_editar = input("\nIngrese folio del evento a modificar: ").strip()
+    
+    if folio_editar not in reservaciones:
+        print("Folio no encontrado.")
+        return
+    
+    fecha_evento = datetime.strptime(reservaciones[folio_editar]['fecha'], "%d/%m/%Y").date()
+    if not (fecha_inicio_obj <= fecha_evento <= fecha_fin_obj):
+        print("El folio no pertenece al rango de fechas mostrado.")
+        return
+    
+    while True:
+        nuevo_evento = input("Nuevo nombre del evento: ").strip()
+        if validar_evento(nuevo_evento):
+            break
+        print("Error: El nombre del evento no puede estar vacío.")
+    
+    evento_anterior = reservaciones[folio_editar]['evento']
+    reservaciones[folio_editar]['evento'] = nuevo_evento
+    
+    confirmacion = [
+        ["Anterior", evento_anterior],
+        ["Nuevo", nuevo_evento]
+    ]
+    print("\nEvento actualizado exitosamente:")
+    print(tabulate(confirmacion, headers=["Estado", "Nombre del Evento"], tablefmt="fancy_grid"))
+
+
+def main():
+    contador_clientes = 0
+    contador_salas = 0  
+    contador_reservaciones = 0
+    
+    while True:
+        print("==============================================")
+        print("       SISTEMA DE RESERVAS COWORKING")
+        print("==============================================")
+        print("1. Registrar reservación")
+        print("2. Editar evento")
+        print("3. Consultar reservaciones")
+        print("4. Registrar cliente")
+        print("5. Registrar sala")
+        print("6. Salir")
+        print("===============================================")
+        
+        opcion = input("Seleccione opción (1-6): ").strip()
+        
+        if opcion == "1":
+            if not clientes:
+                print("No hay clientes registrados. Registre un cliente primero.")
+                continue
+            if not salas:
+                print("No hay salas registradas. Registre una sala primero.")
+                continue
+            
+            mostrar_clientes_ordenados()
+            
+            while True:
+                clave_cliente = input("\nIngrese clave del cliente (Enter para cancelar): ").strip()
+                if not clave_cliente: 
+                    print("Operación cancelada.")
+                    break
+                if validar_clave_cliente(clave_cliente):
+                    break
+                print("Cliente no encontrado. Intente nuevamente.")
+                mostrar_clientes_ordenados()
+            
+            if not clave_cliente: 
+                continue
+            
+
+            while True:
+                fecha = input("Ingrese fecha de reservación (dd/mm/yyyy): ").strip()
+                if validar_fecha(fecha):
+                    break
+                print("Error: La fecha debe ser al menos 2 días después de hoy.")
+            
+            turnos_tabla = [
+                ["1", "Matutino"],
+                ["2", "Vespertino"],
+                ["3", "Nocturno"]
+            ]
+            print("\nTurnos disponibles:")
+            print(tabulate(turnos_tabla, headers=["Opción", "Turno"], tablefmt="fancy_grid"))
+            
+            turnos = {"1": "Matutino", "2": "Vespertino", "3": "Nocturno"}
+            while True:
+                turno_opcion = input("Seleccione turno (1-3): ").strip()
+                if turno_opcion in turnos:
+                    turno = turnos[turno_opcion]
+                    break
+                print("Turno inválido. Seleccione 1, 2 o 3.")
+            
+            if not mostrar_salas_disponibles(fecha, turno):
+                continue
+            
+            while True:
+                clave_sala = input("\nIngrese clave de la sala: ").strip()
+                if clave_sala not in salas:
+                    print("Sala no encontrada.")
+                    continue
+                if not sala_disponible(clave_sala, fecha, turno):
+                    print("Sala no disponible en esa fecha/turno.")
+                    continue
+                break
+            
+            while True:
+                evento = input("Nombre del evento: ").strip()
+                if validar_evento(evento):
+                    break
+                print("Error: El evento no puede estar vacío.")
+            
+            folio, contador_reservaciones = hacer_reservacion(
+                clave_cliente, clave_sala, fecha, turno, evento, contador_reservaciones
+            )
+            
+        elif opcion == "2":
+            editar_evento()
+            
+        elif opcion == "3":
+            consultar_reservaciones_fecha()
+            
+        elif opcion == "4":
+            while True:
+                nombre = input("Nombre del cliente: ").strip()
+                if nombre and validar_texto(nombre):
+                    break
+                print("Error: El nombre solo puede contener letras y espacios, y no puede estar vacío.")
+            
+            while True:
+                apellidos = input("Apellidos del cliente: ").strip()
+                if apellidos and validar_texto(apellidos):
+                    break
+                print("Error: Los apellidos solo pueden contener letras y espacios, y no pueden estar vacíos.")
+            
+            clave, contador_clientes = registrar_cliente(nombre, apellidos, contador_clientes)
+            
+        elif opcion == "5":
+            while True:
+                nombre = input("Nombre de la sala: ").strip()
+                if nombre:
+                    break
+                print("Error: El nombre de la sala no puede estar vacío.")
+            
+            while True:
+                try:
+                    cupo = int(input("Cupo de la sala: "))
+                    if cupo > 0:
+                        break
+                    print("Error: El cupo debe ser mayor a 0.")
+                except ValueError:
+                    print("Error: Ingrese un número válido para el cupo.")
+            
+            clave, contador_salas = registrar_sala(nombre, cupo, contador_salas)
+            
+        elif opcion == "6":
+            print("¡Hasta luego!")
+            break
+        else:
+            print("Opción inválida. Seleccione 1-6")
+
+
+if __name__ == "__main__":
+    main()

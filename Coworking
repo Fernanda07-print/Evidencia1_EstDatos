@@ -86,7 +86,7 @@ def consultar_reservaciones_fecha():
 
     reservas_en_fecha = [
         [
-            clave_reserva,
+            reserva["sala"],
             clientes[reserva["cliente"]]["nombre"],
             reserva["evento"],
             reserva["turno"].upper()
@@ -102,7 +102,7 @@ def consultar_reservaciones_fecha():
     headers = ["SALA", "CLIENTE", "EVENTO", "TURNO"]
     print(f"\n== REPORTE DE RESERVACIONES PARA EL DÍA {fecha_str} ==")
     print(tabulate(reservas_en_fecha, headers=headers, tablefmt="fancy_grid"))
-    print("========== FIN DEL REPORTE ==========/n")
+    print("========== FIN DEL REPORTE ==========\n")
 
 def mostrar_clientes_ordenados():
     """Muestra clientes ordenados alfabéticamente"""
@@ -190,20 +190,28 @@ def editar_evento():
         print(f"No hay eventos en el rango de fechas del {fecha_inicio} al {fecha_fin}.")
         return
     
-    headers = ["Folio", "Evento", "Fecha"]
-    print(f"\nEventos encontrados del {fecha_inicio} al {fecha_fin}:")
-    print(tabulate(reservaciones_rango, headers=headers, tablefmt="fancy_grid"))
-    
-    folio_editar = input("\nIngrese folio del evento a modificar: ").strip()
-    
-    if folio_editar not in reservaciones:
-        print("Folio no encontrado.")
-        return
-    
-    fecha_evento = datetime.strptime(reservaciones[folio_editar]['fecha'], "%d/%m/%Y").date()
-    if not (fecha_inicio_obj <= fecha_evento <= fecha_fin_obj):
-        print("El folio no pertenece al rango de fechas mostrado.")
-        return
+    while True:
+        headers = ["Folio de Evento", "Nombre del Evento", "Fecha"]
+        print(f"\nEventos encontrados del {fecha_inicio} al {fecha_fin}:")
+        print(tabulate(reservaciones_rango, headers=headers, tablefmt="fancy_grid"))
+        
+        folio_editar = input("\nIngrese folio del evento a modificar (Enter para cancelar): ").strip()
+        
+        if not folio_editar:
+            print("Operación cancelada.")
+            return
+        
+        if folio_editar not in reservaciones:
+            print("ERROR: Folio no encontrado.")
+            continue
+        
+        fecha_evento = datetime.strptime(reservaciones[folio_editar]['fecha'], "%d/%m/%Y").date()
+        if not (fecha_inicio_obj <= fecha_evento <= fecha_fin_obj):
+            print("ERROR: El folio no pertenece al rango de fechas mostrado.")
+            print("Volviendo a mostrar la lista...")
+            continue
+        
+        break
     
     while True:
         nuevo_evento = input("Nuevo nombre del evento: ").strip()
